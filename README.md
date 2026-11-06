@@ -53,7 +53,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-Set DATABASE_URL and GEMINI_API_KEY in .env.local. GEMINI_MODEL defaults to gemini-3.8-flash. Keep Gemini billing disabled and use the free tier.
+Set DATABASE_URL and GEMINI_API_KEY in .env.local. GEMINI_MODEL defaults to gemini-3.5-flash-lite. Keep Gemini billing disabled and use the free tier.
 
 ```sh
 node --env-file=.env.local scripts/setup.mjs

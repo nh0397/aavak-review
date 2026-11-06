@@ -96,6 +96,7 @@ export default function Dashboard() {
     }
   }
   function openCase(id?: string) {
+    if (busy) return;
     if (
       current &&
       note !== current.note &&
@@ -212,7 +213,7 @@ export default function Dashboard() {
                 <textarea
                   id="note"
                   value={note}
-                  disabled={current.status !== "બાકી"}
+                  disabled={busy || current.status !== "બાકી"}
                   placeholder="તમારી નોંધ અહીં લખો…"
                   maxLength={8000}
                   onChange={(event) => {
