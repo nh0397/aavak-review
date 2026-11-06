@@ -3,3 +3,9 @@ node_modules/
 .env*
 !.env.example
 *.tsbuildinfo
+
+.DS_Store
+.demo-credentials.json
+.vercel/
+playwright-report/
+test-results/
