@@ -140,6 +140,7 @@ export default function Dashboard() {
         <p className="notice">
           કાલ્પનિક અરજીઓ · ફેરફાર સુરક્ષિત રીતે સાચવાય છે.
         </p>
+        <p role="status">{message}</p>
         {current ? (
           <>
             <button className="back" onClick={() => openCase()}>
@@ -368,7 +369,6 @@ export default function Dashboard() {
             </section>
           </>
         )}
-        <p role="status">{message}</p>
       </main>
     </div>
   );

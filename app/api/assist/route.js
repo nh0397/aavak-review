@@ -42,6 +42,10 @@ export async function POST(request) {
   try {
     const result = await reviewCase(input);
     await sql`update aavak_ai set result=${sql.json(result)} where cache_key=${key}`;
+    const [latest] =
+      await sql`select version from aavak_cases where id=${body.id}`;
+    if (latest.version !== row.version)
+      return Response.json({ error: "stale" }, { status: 409 });
     return Response.json({ ...result, version: row.version, cached: false });
   } catch {
     await sql`delete from aavak_ai where cache_key=${key} and result is null`;

@@ -2,6 +2,10 @@
 
 A Gujarati income-certificate review workspace for an Ahmedabad government worker.
 
+Live demo: https://aavak-review.vercel.app
+
+Reviewer login details are stored locally in .demo-credentials.json and must be shared privately with the hiring team.
+
 ## The problem
 
 Income-certificate review involves comparing a household's declaration with evidence covering different people and time periods. A monthly wage slip alone cannot establish annual household income. A worker needs a clear view of missing evidence, verification notes, and the reasons behind a decision.
@@ -80,6 +84,10 @@ Record time to identify the missing information, time to produce a usable Gujara
 
 ## Deployment
 
-Use the existing GitHub repository with Vercel's free Hobby plan. Set DATABASE_URL and GEMINI_API_KEY as encrypted server environment variables and optionally set GEMINI_MODEL. Use the Supabase connection string supported by the deployment network; the transaction pooler is an option if direct IPv6 is unavailable. Run setup against the intended database before the first login.
+The current live demo was deployed directly from source because Vercel's Git integration could not access the private repository. GitHub pushes currently do not redeploy it automatically. Grant the Vercel GitHub integration access to enable that workflow. Use Vercel's free Hobby plan. Set DATABASE_URL and GEMINI_API_KEY as encrypted server environment variables and optionally set GEMINI_MODEL. Use the Supabase connection string supported by the deployment network; the transaction pooler is an option if direct IPv6 is unavailable. Run setup against the intended database before the first login.
 
 Supply the repository link, live URL, and the private reviewer credentials to the hiring team. The GitHub repository is private, so reviewer access must be arranged before submission.
+
+## Verified behavior
+
+The production build and browser workflow test pass. Tests cover login, saved notes after reload, three stages, approve/reject/return, stale writes, closed-case protection, logout, and phone layout overflow. The hosted login, database read, and live Gemini response were verified. Desktop and phone case screens were visually inspected.

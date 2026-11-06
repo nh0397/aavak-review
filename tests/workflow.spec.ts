@@ -64,6 +64,59 @@ test("Officer can review, save, advance and decide; stale writes are rejected", 
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    for (const status of ["મંજૂર", "નામંજૂર"]) {
+      await sql`update aavak_cases set payload=${sql.json(original!.payload as never)},version=${original!.version as number} where id='AV-001'`;
+      const headers = { origin: "http://127.0.0.1:3028" };
+      const items = await (
+        await page.request.get("http://127.0.0.1:3028/api/cases")
+      ).json();
+      let item = items.find((entry: { id: string }) => entry.id === "AV-001");
+      const early = await page.request.patch(
+        "http://127.0.0.1:3028/api/cases",
+        {
+          headers,
+          data: {
+            id: item.id,
+            version: item.version,
+            note: "તપાસ",
+            action: "decide",
+            status,
+          },
+        },
+      );
+      expect(early.status()).toBe(409);
+      for (const action of ["advance", "advance", "decide"]) {
+        const response = await page.request.patch(
+          "http://127.0.0.1:3028/api/cases",
+          {
+            headers,
+            data: {
+              id: item.id,
+              version: item.version,
+              note: "પુરાવાની સમીક્ષા પૂર્ણ.",
+              action,
+              status,
+            },
+          },
+        );
+        expect(response.status()).toBe(200);
+        item = await response.json();
+      }
+      expect(item.status).toBe(status);
+      const closed = await page.request.patch(
+        "http://127.0.0.1:3028/api/cases",
+        {
+          headers,
+          data: {
+            id: item.id,
+            version: item.version,
+            note: "ફેરફાર",
+            action: "save",
+          },
+        },
+      );
+      expect(closed.status()).toBe(409);
+    }
     await page.getByRole("button", { name: "બહાર નીકળો" }).click();
     await expect(
       page.getByRole("heading", { name: "અધિકારી પ્રવેશ" }),
