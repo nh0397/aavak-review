@@ -6,10 +6,10 @@ Full Stack AI Engineer take-home.
 
 Live demo: https://aavak-review.vercel.app
 
-**Demo login (local zero-provisioning mode):** username `reviewer` ·
-password `aavak-demo-2026`. The hosted demo uses a private reviewer account
-whose credentials are shared privately with the hiring team in the submission
-email.
+**Demo login:** username `reviewer` · password `aavak-demo-2026`.
+The hosted demo runs in zero-provisioning demo mode
+(`AAVAK_DEMO_MODE=1`), so the same login works there; case state is seeded
+in memory and resets when the server restarts.
 
 ## 1. The problem and who it affects
 
@@ -91,7 +91,8 @@ without changing who decides.
   denying public anon/authenticated roles, and transactional updates that
   lock the case row, check its version, validate the transition, and write
   note + history together (stale tabs must refresh). **Without
-  `DATABASE_URL`, a zero-provisioning demo mode** serves the same workflow
+  `DATABASE_URL` — or with `AAVAK_DEMO_MODE=1` forcing it — a
+  zero-provisioning demo mode** serves the same workflow
   from a seeded in-memory store with the documented demo login, so reviewers
   can run and test everything locally with no accounts; state resets on
   restart in that mode.
