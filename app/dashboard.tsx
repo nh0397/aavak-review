@@ -3,7 +3,35 @@
 import { useEffect, useState } from "react";
 import { Case, outcomes, sampleHelp, stages } from "../lib/demo";
 
-type Draft = { quote: string; finding: string; question: string };
+type Draft = { quote: string; finding: string; question: string; source?: string };
+const stageEn = ["Application review", "Verification", "Decision"];
+const statusEn: Record<string, string> = { "બાકી": "Pending", "મંજૂર": "Approved", "નામંજૂર": "Rejected", "પરત મોકલેલ": "Returned" };
+const ui = {
+  gu: { apps: "અરજીઓ", office: "અમદાવાદ જિલ્લો", sample: "નમૂના કાર્યસ્થળ", service: "આવક પ્રમાણપત્ર સેવા", logout: "બહાર નીકળો",
+    notice: "{L.notice}", back: "{L.back}", evidence: "અરજી અને પુરાવા",
+    declared: "પરિવારની જાહેર કરેલી વાર્ષિક આવક", guidance: "માર્ગદર્શન · અગાઉથી લખેલો નમૂનો", guidanceQ: "આ તબક્કે શું તપાસવું તે જુઓ.",
+    hide: "માર્ગદર્શન છુપાવો", show: "માર્ગદર્શન જુઓ", ai: "AI સહાય મેળવો", busy: "પ્રક્રિયા ચાલુ છે…",
+    fromEvidence: "પુરાવામાંથી", aiNote: "AI દ્વારા તૈયાર નોંધ · તપાસ જરૂરી", fallbackNote: "AI ઉપલબ્ધ નથી — નિયમ-આધારિત ડ્રાફ્ટ · તપાસ જરૂરી",
+    decisionReason: "નિર્ણયનું કારણ", verifyNote: "ચકાસણી નોંધ", notePh: "તમારી નોંધ અહીં લખો…",
+    advance: "આગળ વધો →", approve: "મંજૂર કરો", reject: "નામંજૂર કરો", ret: "પરત મોકલો", save: "નોંધ સાચવો",
+    history: "અરજીનો ઇતિહાસ", workspace: "તમારું કાર્યસ્થળ", review: "અરજીઓની સમીક્ષા", cert: "આવકનો દાખલો",
+    pending: "બાકી અરજીઓ", completed: "પૂર્ણ કરેલી અરજીઓ", total: "કુલ અરજીઓ", list: "અરજી યાદી",
+    search: "અરજી શોધો", searchPh: "નામ, ગામ અથવા અરજી ક્રમાંક…", status: "સ્થિતિ", all: "બધી",
+    applicant: "અરજદાર", village: "ગામ", attention: "ધ્યાન આપવું", application: "અરજી", open: "{L.open}",
+    daysAgo: "દિવસ પહેલાં", decided: "નિર્ણય નોંધાયો", none: "કોઈ અરજી મળી નથી.", brand: "આવક", brandSub: "અરજી વ્યવસ્થાપન" },
+  en: { apps: "Applications", office: "Ahmedabad district", sample: "Sample workspace", service: "Income Certificate Service", logout: "Log out",
+    notice: "Fictional applications · changes are saved securely. Case documents remain in Gujarati.", back: "← All applications", evidence: "Application and evidence",
+    declared: "Declared annual household income", guidance: "Guidance · pre-written sample", guidanceQ: "See what to check at this stage.",
+    hide: "Hide guidance", show: "Show guidance", ai: "Get AI assistance", busy: "Working…",
+    fromEvidence: "From the evidence", aiNote: "AI-prepared note · review required", fallbackNote: "AI unavailable — rule-based draft · review required",
+    decisionReason: "Reason for decision", verifyNote: "Verification note", notePh: "Write your note here…",
+    advance: "Continue →", approve: "Approve", reject: "Reject", ret: "Return", save: "Save note",
+    history: "Application history", workspace: "Your workspace", review: "Review applications", cert: "Income certificate",
+    pending: "Pending applications", completed: "Completed applications", total: "Total applications", list: "Application list",
+    search: "Search applications", searchPh: "Name, village or application ID…", status: "Status", all: "All",
+    applicant: "Applicant", village: "Village", attention: "Needs attention", application: "Application", open: "Open →",
+    daysAgo: "days ago", decided: "Decision recorded", none: "No applications found.", brand: "Aavak", brandSub: "Application management" },
+} as const;
 export default function Dashboard() {
   const [cases, setCases] = useState<Case[]>([]);
   const [selected, setSelected] = useState<string>();
@@ -14,6 +42,11 @@ export default function Dashboard() {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft>();
   const [note, setNote] = useState("");
+  const [lang, setLangState] = useState<"gu" | "en">("gu");
+  const L = ui[lang];
+  const stageLabel = (i: number) => (lang === "gu" ? stages[i] : stageEn[i]);
+  const statusLabel = (st: string) => (lang === "gu" ? st : statusEn[st] ?? st);
+  function setLang(l: "gu" | "en") { setLangState(l); localStorage.setItem("aavak-lang", l); document.documentElement.lang = l; }
   async function load() {
     const response = await fetch("/api/cases");
     if (response.status === 401) {
@@ -24,6 +57,8 @@ export default function Dashboard() {
     setCases(await response.json());
   }
   useEffect(() => {
+    const saved = localStorage.getItem("aavak-lang");
+    if (saved === "en" || saved === "gu") setLangState(saved);
     load().catch(() => setMessage("અરજીઓ લોડ થઈ શકી નથી. પાનું ફરી ખોલો."));
   }, []);
   const current = cases.find((item) => item.id === selected);
@@ -113,20 +148,24 @@ export default function Dashboard() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          આવક<span>અરજી વ્યવસ્થાપન</span>
+          {L.brand}<span>{L.brandSub}</span>
         </div>
         <button className="nav" onClick={() => openCase()}>
-          ▤ &nbsp; અરજીઓ
+          ▤ &nbsp; {L.apps}
         </button>
         <div className="office">
-          અમદાવાદ જિલ્લો
+          {L.office}
           <br />
-          નમૂના કાર્યસ્થળ
+          {L.sample}
         </div>
       </aside>
       <main>
         <header>
-          <span>આવક પ્રમાણપત્ર સેવા</span>
+          <span>{L.service}</span>
+          <span role="group" aria-label="Language / ભાષા">
+            <button className="secondary" aria-pressed={lang === "gu"} onClick={() => setLang("gu")}>ગુજરાતી</button>{" "}
+            <button className="secondary" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
+          </span>
           <button
             className="secondary"
             onClick={async () => {
@@ -134,17 +173,17 @@ export default function Dashboard() {
               window.location.assign("/login");
             }}
           >
-            બહાર નીકળો
+            {L.logout}
           </button>
         </header>
         <p className="notice">
-          કાલ્પનિક અરજીઓ · ફેરફાર સુરક્ષિત રીતે સાચવાય છે.
+          {L.notice}
         </p>
         <p role="status">{message}</p>
         {current ? (
           <>
             <button className="back" onClick={() => openCase()}>
-              ← બધી અરજીઓ
+              {L.back}
             </button>
             <div className="title-row">
               <div>
@@ -153,7 +192,7 @@ export default function Dashboard() {
                 </p>
                 <h1>{current.name}</h1>
               </div>
-              <span className="badge">{current.status}</span>
+              <span className="badge">{statusLabel(current.status)}</span>
             </div>
             <ol className="steps">
               {stages.map((stage, index) => (
@@ -163,14 +202,14 @@ export default function Dashboard() {
                   className={current.stage === index ? "active" : ""}
                 >
                   <span>{index + 1}</span>
-                  {stage}
+                  {stageLabel(index)}
                 </li>
               ))}
             </ol>
             <div className="grid">
               <section>
-                <h2>અરજી અને પુરાવા</h2>
-                <p className="muted">પરિવારની જાહેર કરેલી વાર્ષિક આવક</p>
+                <h2>{L.evidence}</h2>
+                <p className="muted">{L.declared}</p>
                 <div className="amount">
                   ₹{current.income.toLocaleString("en-IN")}
                 </div>
@@ -182,40 +221,40 @@ export default function Dashboard() {
                 ))}
               </section>
               <section>
-                <h2>{stages[current.stage]}</h2>
+                <h2>{stageLabel(current.stage)}</h2>
                 <div className="help">
-                  <strong>માર્ગદર્શન · અગાઉથી લખેલો નમૂનો</strong>
-                  <p>આ તબક્કે શું તપાસવું તે જુઓ.</p>
+                  <strong>{L.guidance}</strong>
+                  <p>{L.guidanceQ}</p>
                   <button
                     className="secondary"
                     onClick={() => setShowHelp(!showHelp)}
                   >
-                    {showHelp ? "માર્ગદર્શન છુપાવો" : "માર્ગદર્શન જુઓ"}
+                    {showHelp ? L.hide : L.show}
                   </button>
                   {showHelp && <p>{sampleHelp(current)}</p>}
                 </div>
                 <div className="ai">
                   <button disabled={busy} onClick={assist}>
-                    {busy ? "પ્રક્રિયા ચાલુ છે…" : "AI સહાય મેળવો"}
+                    {busy ? L.busy : L.ai}
                   </button>
                   {draft && (
                     <div aria-live="polite">
-                      <h3>પુરાવામાંથી</h3>
+                      <h3>{L.fromEvidence}</h3>
                       <blockquote>{draft.quote}</blockquote>
-                      <h3>AI દ્વારા તૈયાર નોંધ · તપાસ જરૂરી</h3>
+                      <h3>{draft.source === "fallback" ? L.fallbackNote : L.aiNote}</h3>
                       <p>{draft.finding}</p>
                       <p>{draft.question}</p>
                     </div>
                   )}
                 </div>
                 <label htmlFor="note">
-                  {current.stage === 2 ? "નિર્ણયનું કારણ" : "ચકાસણી નોંધ"}
+                  {current.stage === 2 ? L.decisionReason : L.verifyNote}
                 </label>
                 <textarea
                   id="note"
                   value={note}
                   disabled={busy || current.status !== "બાકી"}
-                  placeholder="તમારી નોંધ અહીં લખો…"
+                  placeholder={L.notePh}
                   maxLength={8000}
                   onChange={(event) => {
                     setNote(event.target.value);
@@ -225,10 +264,10 @@ export default function Dashboard() {
                 {current.status === "બાકી" && (
                   <fieldset disabled={busy} className="actions">
                     {current.stage < 2 ? (
-                      <button onClick={() => save("advance")}>આગળ વધો →</button>
+                      <button onClick={() => save("advance")}>{L.advance}</button>
                     ) : (
                       <button onClick={() => save("decide", "મંજૂર")}>
-                        મંજૂર કરો
+                        {L.approve}
                       </button>
                     )}
                     {current.stage === 2 && (
@@ -236,24 +275,24 @@ export default function Dashboard() {
                         className="secondary"
                         onClick={() => save("decide", "નામંજૂર")}
                       >
-                        નામંજૂર કરો
+                        {L.reject}
                       </button>
                     )}
                     <button
                       className="secondary"
                       onClick={() => save("decide", "પરત મોકલેલ")}
                     >
-                      પરત મોકલો
+                      {L.ret}
                     </button>
                     <button className="secondary" onClick={() => save("save")}>
-                      નોંધ સાચવો
+                      {L.save}
                     </button>
                   </fieldset>
                 )}
               </section>
             </div>
             <section className="history">
-              <h2>અરજીનો ઇતિહાસ</h2>
+              <h2>{L.history}</h2>
               {current.history.map((event, index) => (
                 <div className="event" key={index}>
                   <span>{event.text}</span>
@@ -270,41 +309,47 @@ export default function Dashboard() {
           <>
             <div className="title-row">
               <div>
-                <p className="eyebrow">તમારું કાર્યસ્થળ</p>
-                <h1>અરજીઓની સમીક્ષા</h1>
+                <p className="eyebrow">{L.workspace}</p>
+                <h1>{L.review}</h1>
               </div>
-              <span className="muted">આવકનો દાખલો</span>
+              <span className="muted">{L.cert}</span>
             </div>
             <div className="stats">
               <section>
-                <span>બાકી અરજીઓ</span>
+                <span>{L.pending}</span>
                 <strong>{pending}</strong>
               </section>
               <section>
-                <span>પૂર્ણ કરેલી અરજીઓ</span>
+                <span>{L.completed}</span>
                 <strong>{cases.length - pending}</strong>
               </section>
+              {stages.map((stage, i) => (
+                <section key={stage}>
+                  <span>{stageLabel(i)}</span>
+                  <strong>{cases.filter((c) => c.status === "બાકી" && c.stage === i).length}</strong>
+                </section>
+              ))}
               <section>
-                <span>કુલ અરજીઓ</span>
+                <span>{L.total}</span>
                 <strong>{cases.length}</strong>
               </section>
             </div>
             <section className="queue">
               <div className="toolbar">
-                <h2>અરજી યાદી</h2>
+                <h2>{L.list}</h2>
                 <input
-                  aria-label="અરજી શોધો"
-                  placeholder="નામ, ગામ અથવા અરજી ક્રમાંક…"
+                  aria-label={L.search}
+                  placeholder={L.searchPh}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
                 <select
-                  aria-label="સ્થિતિ"
+                  aria-label={L.status}
                   value={filter}
                   onChange={(event) => setFilter(event.target.value)}
                 >
                   {["બધી", "બાકી", ...outcomes].map((status) => (
-                    <option key={status}>{status}</option>
+                    <option key={status} value={status}>{status === "બધી" ? L.all : statusLabel(status)}</option>
                   ))}
                 </select>
               </div>
@@ -312,15 +357,16 @@ export default function Dashboard() {
                 <table>
                   <thead>
                     <tr>
-                      <th>અરજદાર</th>
-                      <th>ગામ</th>
-                      <th>ધ્યાન આપવું</th>
-                      <th>સ્થિતિ</th>
-                      <th>અરજી</th>
+                      <th>{L.applicant}</th>
+                      <th>{L.village}</th>
+                      <th>{L.attention}</th>
+                      <th>{L.status}</th>
+                      <th>{L.application}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {cases
+                    {[...cases]
+                      .sort((a, b) => Number(b.status === "બાકી") - Number(a.status === "બાકી") || b.age - a.age)
                       .filter(
                         (item) =>
                           (filter === "બધી" || item.status === filter) &&
@@ -333,17 +379,17 @@ export default function Dashboard() {
                           <td>
                             <strong>{item.name}</strong>
                             <small>
-                              {item.id} · {item.age} દિવસ પહેલાં
+                              {item.id} · {item.age} {L.daysAgo}
                             </small>
                           </td>
                           <td>{item.village}</td>
                           <td>
                             {item.status === "બાકી"
                               ? item.attention
-                              : "નિર્ણય નોંધાયો"}
+                              : L.decided}
                           </td>
                           <td>
-                            <span className="badge">{item.status}</span>
+                            <span className="badge">{statusLabel(item.status)}</span>
                           </td>
                           <td>
                             <button
@@ -351,7 +397,7 @@ export default function Dashboard() {
                               aria-label={item.name + "ની અરજી ખોલો"}
                               onClick={() => openCase(item.id)}
                             >
-                              ખોલો →
+                              {L.open}
                             </button>
                           </td>
                         </tr>
@@ -365,7 +411,7 @@ export default function Dashboard() {
                   (item.name + item.village + item.id)
                     .toLowerCase()
                     .includes(query.trim().toLowerCase()),
-              ) && <p className="empty">કોઈ અરજી મળી નથી.</p>}
+              ) && <p className="empty">{L.none}</p>}
             </section>
           </>
         )}

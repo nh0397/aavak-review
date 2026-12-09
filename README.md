@@ -1,93 +1,154 @@
 # આવક · Aavak
 
-A Gujarati income-certificate review workspace for an Ahmedabad government worker.
+A Gujarati-first income-certificate review workspace for a Gujarat government
+field worker (talati / e-gram / Mamlatdar office), built for the Kenpath
+Full Stack AI Engineer take-home.
 
 Live demo: https://aavak-review.vercel.app
 
-Reviewer login details are stored locally in .demo-credentials.json and must be shared privately with the hiring team.
+**Demo login (local zero-provisioning mode):** username `reviewer` ·
+password `aavak-demo-2026`. The hosted demo uses a private reviewer account
+whose credentials are shared privately with the hiring team in the submission
+email.
 
-## The problem
+## 1. The problem and who it affects
 
-Income-certificate review involves comparing a household's declaration with evidence covering different people and time periods. A monthly wage slip alone cannot establish annual household income. A worker needs a clear view of missing evidence, verification notes, and the reasons behind a decision.
+Income-certificate review involves comparing a household's declaration with
+evidence covering different people and time periods. A monthly wage slip alone
+cannot establish annual household income. Workers need a clear view of what
+is pending, which evidence is missing, verification notes, and the reasons
+behind a decision — in Gujarati, the language applicants and field workers
+actually use. Delays and repeat trips for missing papers hit applicants
+(often daily-wage and farm workers) hardest, and bury officers in re-checking.
 
-This assessment prototype uses three fictional applications. It provides a pending queue, searchable cases, evidence, a three-stage review process, and an audit history.
+Research note: the Ahmedabad district service page identifies the Mamlatdar
+Office and Jan Seva Kendra and links applicants to Digital Gujarat
+(https://ahmedabad.nic.in/service/income-certificate/); an older collectorate
+charter includes statements and verification by a Talati or Circle Officer
+(https://spipa.gujarat.gov.in/downloads/one_day_governance.pdf). Exact current
+internal handoffs still require validation with a local officer. The demo does
+not claim government integration or issue official certificates. All evidence
+and personal details are fictional.
 
-## Workflow
+## 2. What the application does and the workflow steps
 
-1. **અરજી તપાસ** — read the declaration and documents, identify gaps, and save a note.
-2. **ચકાસણી** — record the applicant's explanation and verification findings.
-3. **નિર્ણય** — approve, reject, or return the case with a required reason.
+After login, the worker sees a **pending-applications overview**: counts by
+stage and status, searchable/filterable queue sorted with pending cases that
+need attention first. The UI is **Gujarati-first with an English toggle**
+(case documents stay in Gujarati, as in the real process). Nine fictional
+applications span every stage and outcome. Each case moves through:
 
-Cases can be returned for clarification at any stage. Approval and rejection require reaching the decision stage. A final decision closes the case. Resubmission and certificate issuance are outside this prototype.
+1. **અરજી તપાસ (application review)** — read the declaration and documents,
+   identify gaps, save a note.
+2. **ચકાસણી (verification)** — record the applicant's explanation and
+   verification findings.
+3. **નિર્ણય (decision)** — approve, reject, or return the case with a required
+   reason. Return for clarification is possible at any stage; approval and
+   rejection require reaching the decision stage; a final decision closes
+   the case.
 
-## Research and scope
+Every save, advance, and decision is appended to a per-application
+**history/audit timeline**. Resubmission and certificate issuance are outside
+this prototype.
 
-The Ahmedabad district service page identifies the Mamlatdar Office and Jan Seva Kendra and links applicants to Digital Gujarat.
+## 3. Where AI helps and why
 
-- https://ahmedabad.nic.in/service/income-certificate/
-- https://spipa.gujarat.gov.in/downloads/one_day_governance.pdf
+At **each stage**, the worker can request AI assistance. Gemini is called
+from the server with the selected case and current stage; it quotes evidence
+verbatim, explains limitations (period and household scope), and suggests a
+neutral Gujarati follow-up question. It never recommends approval or
+rejection — output is labelled as a draft requiring review, and the officer
+makes the decision.
 
-The older collectorate charter includes statements and verification by a Talati or Circle Officer. It informed the workflow, but the exact current internal handoffs still require validation with a local officer. The demo does not claim government integration or issue official certificates.
+Responses must match the expected structure, contain Gujarati, and quote text
+present in the supplied case; results are cached by case content and stage,
+note changes invalidate the displayed result, and concurrent identical
+requests are coalesced. **If Gemini is unavailable or no API key is
+configured, a deterministic rule-based draft is returned instead** (evidence
+quote, stage guidance, follow-up question), so the workflow never dead-ends.
+A separate green guidance box is fixed sample guidance, labelled separately
+from AI output.
 
-## AI assistance
+## 4. How impact would be measured, and why it will work
 
-Gemini is called from the server using the selected case and current stage. It quotes evidence, explains limitations, and suggests a Gujarati follow-up question. The officer reviews all output and makes the decision.
+Compare manual review with assisted review on the same fictional cases, using
+separate reviewers or alternating case order. Record time to identify missing
+information, time to produce a usable Gujarati note, incorrect claims,
+missing questions, edits needed in AI drafts, completion time, pendency
+(cases beyond due date), time-to-decision, and cases returned for incomplete
+evidence. Report observed results and sample sizes; no time-saving or
+accuracy claims have been measured yet. It should help because the main
+delays are discovery (missing evidence found late) and prioritisation, which
+the queue, stage guidance, and evidence-quoting drafts address directly
+without changing who decides.
 
-Responses must match the expected structure, contain Gujarati, and quote text present in the supplied case. Results are cached by case content and stage. Changes to a note invalidate the displayed result. Concurrent identical requests are coalesced. Manual review remains available when the provider is slow or unavailable.
+## 5. Main technical decisions
 
-The green guidance box is fixed sample guidance and is labeled separately from generated AI output.
+- **Next.js and TypeScript** — interface and server routes in one project.
+- **Two run modes.** With `DATABASE_URL` set (hosted demo), Supabase Postgres
+  is used over TLS: scrypt password hashes, random expiring HTTP-only cookie
+  sessions (application-managed auth, not Supabase Auth), row-level security
+  denying public anon/authenticated roles, and transactional updates that
+  lock the case row, check its version, validate the transition, and write
+  note + history together (stale tabs must refresh). **Without
+  `DATABASE_URL`, a zero-provisioning demo mode** serves the same workflow
+  from a seeded in-memory store with the documented demo login, so reviewers
+  can run and test everything locally with no accounts; state resets on
+  restart in that mode.
+- **AI with fallback** — Gemini when a key exists, deterministic Gujarati
+  draft otherwise; always labelled, never the decision.
+- **Gujarati-first UI** with English toggle, responsive layout, device
+  Gujarati font support, labelled controls.
+- Uploaded scans, OCR, multiple offices, and citizen applications are
+  outside the demo scope.
 
-## Technical decisions
+## 6. How to run it locally
 
-- Next.js and TypeScript provide the interface and server routes in one project.
-- Supabase hosts Postgres. The server uses the database connection over TLS.
-- A dedicated demo officer account uses scrypt password hashes and random, expiring, HTTP-only cookie sessions. This implementation uses application-managed authentication, rather than Supabase Auth.
-- Application tables have row-level security enabled and deny access through the public anon/authenticated database roles. Database credentials stay on the server.
-- Updates lock the case row, check its version, validate the transition, and write the note and history in one transaction. Conflicting tabs must refresh before retrying.
-- The responsive Gujarati interface uses the device's Gujarati font support.
-- All evidence and personal details are fictional. Uploaded scans, OCR, multiple offices, and citizen applications are outside the demo scope.
-
-## Run locally
-
-Use Node 22.22 or newer.
+Use Node 22.22 or newer. No database or API key is required for demo mode:
 
 ```sh
 nvm use
 npm ci
-cp .env.example .env.local
+npm run dev
 ```
 
-Set DATABASE_URL and GEMINI_API_KEY in .env.local. GEMINI_MODEL defaults to gemini-3.5-flash-lite. Keep Gemini billing disabled and use the free tier.
+Open http://localhost:3000 and log in with `reviewer` / `aavak-demo-2026`.
+
+For the hosted/Postgres mode, copy `.env.example` to `.env.local`, set
+`DATABASE_URL` and `GEMINI_API_KEY` (`GEMINI_MODEL` defaults to
+gemini-3.5-flash-lite; keep Gemini billing disabled and use the free tier),
+then run the repeatable setup (preserves existing cases/users, creates the
+reviewer account, writes its login to the Git-ignored
+`.demo-credentials.json` — keep that file private):
 
 ```sh
 node --env-file=.env.local scripts/setup.mjs
 npm run dev
 ```
 
-The setup is repeatable and preserves existing cases and users. It creates a reviewer account and writes its login details to the Git-ignored .demo-credentials.json file. Keep that file private. The first authenticated case-list request seeds the three sample cases.
-
-## Verify
+Verify:
 
 ```sh
+npm run typecheck
 npm run build
-npm run test:gemini
-node --env-file=.env.local node_modules/@playwright/test/cli.js test --workers=1
+npm start                 # one terminal, demo mode
+npm run test:smoke        # another terminal: login, dashboard, AI fallback,
+                          # advance/approve/reject/return, stale-write checks
+node --env-file-if-exists=.env.local node_modules/@playwright/test/cli.js test --workers=1
+npm run test:gemini       # only with a Gemini key configured
 ```
 
-The browser test uses installed Google Chrome, starts a local server, checks access control, exercises saving and returning a case, checks stale-write rejection and mobile overflow, and restores the test case afterward. Run it against a demo database.
+The Playwright test uses installed Google Chrome, starts a local server, and
+checks access control, language toggle, saving/returning, approve/reject,
+stale-write rejection, closed-case protection, logout, and mobile overflow.
+In demo mode it needs no credentials file or database; against Postgres, run
+it only on a demo database (it restores the test case afterward).
 
-## Measure impact
-
-Compare manual review with assisted review on the same fictional cases, using separate reviewers or alternating case order.
-
-Record time to identify the missing information, time to produce a usable Gujarati note, incorrect claims, missing questions, and edits needed in AI drafts. Also measure completion time and cases returned for incomplete evidence. Report observed results and sample sizes. No time-saving or accuracy claims have been measured yet.
-
-## Deployment
-
-The current live demo was deployed directly from source because Vercel's Git integration could not access the private repository. GitHub pushes currently do not redeploy it automatically. Grant the Vercel GitHub integration access to enable that workflow. Use Vercel's free Hobby plan. Set DATABASE_URL and GEMINI_API_KEY as encrypted server environment variables and optionally set GEMINI_MODEL. Use the Supabase connection string supported by the deployment network; the transaction pooler is an option if direct IPv6 is unavailable. Run setup against the intended database before the first login.
-
-Supply the repository link, live URL, and the private reviewer credentials to the hiring team. The GitHub repository is private, so reviewer access must be arranged before submission.
-
-## Verified behavior
-
-The production build and browser workflow test pass. Tests cover login, saved notes after reload, three stages, approve/reject/return, stale writes, closed-case protection, logout, and phone layout overflow. The hosted login, database read, and live Gemini response were verified. Desktop and phone case screens were visually inspected.
+Deployment: the live demo was deployed directly from source because Vercel's
+Git integration could not access the private repository, so GitHub pushes do
+not redeploy it automatically yet. Grant the Vercel GitHub integration access
+to enable that. Use Vercel's free Hobby plan, set `DATABASE_URL` and
+`GEMINI_API_KEY` as encrypted server environment variables, and run setup
+against the intended database before first login. The GitHub repository is
+private, so reviewer access (make public or invite) must be arranged before
+submission, along with the live URL and private reviewer credentials.

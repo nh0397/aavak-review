@@ -1,9 +1,15 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lang, setLangState] = useState<"gu" | "en">("gu");
+  useEffect(() => { const v = localStorage.getItem("aavak-lang"); if (v === "en" || v === "gu") setLangState(v); }, []);
+  function setLang(l: "gu" | "en") { setLangState(l); localStorage.setItem("aavak-lang", l); document.documentElement.lang = l; }
+  const L = lang === "gu"
+    ? { place: "અમદાવાદ · નમૂના કાર્યસ્થળ", title: "આવક", sub: "આવકના દાખલાની અરજી સમીક્ષા", heading: "અધિકારી પ્રવેશ", user: "વપરાશકર્તાનું નામ", pass: "પાસવર્ડ", go: "પ્રવેશ કરો →", going: "પ્રવેશ થઈ રહ્યો છે…", note: "આ ડેમોમાં તમામ અરજીઓ અને પુરાવા કાલ્પનિક છે. સ્થાનિક ડેમો: reviewer / aavak-demo-2026" }
+    : { place: "Ahmedabad · Sample workspace", title: "Aavak", sub: "Income certificate application review", heading: "Officer login", user: "Username", pass: "Password", go: "Log in →", going: "Logging in…", note: "All applications and evidence in this demo are fictional. Local demo: reviewer / aavak-demo-2026" };
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -29,20 +35,21 @@ export default function Login() {
   }
   return (
     <main className="login">
-      <p className="eyebrow">અમદાવાદ · નમૂના કાર્યસ્થળ</p>
-      <h1>આવક</h1>
-      <p>આવકના દાખલાની અરજી સમીક્ષા</p>
+      <p className="eyebrow">{L.place}</p>
+      <span role="group" aria-label="Language / ભાષા"><button type="button" aria-pressed={lang === "gu"} onClick={() => setLang("gu")}>ગુજરાતી</button>{" "}<button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button></span>
+      <h1>{L.title}</h1>
+      <p>{L.sub}</p>
       <section>
-        <h2>અધિકારી પ્રવેશ</h2>
+        <h2>{L.heading}</h2>
         <form onSubmit={submit}>
-          <label htmlFor="username">વપરાશકર્તાનું નામ</label>
+          <label htmlFor="username">{L.user}</label>
           <input
             id="username"
             name="username"
             autoComplete="username"
             required
           />
-          <label htmlFor="password">પાસવર્ડ</label>
+          <label htmlFor="password">{L.pass}</label>
           <input
             id="password"
             name="password"
@@ -51,12 +58,12 @@ export default function Login() {
             required
           />
           <button disabled={busy}>
-            {busy ? "પ્રવેશ થઈ રહ્યો છે…" : "પ્રવેશ કરો →"}
+            {busy ? L.going : L.go}
           </button>
           <p role="alert">{error}</p>
         </form>
       </section>
-      <p className="muted">આ ડેમોમાં તમામ અરજીઓ અને પુરાવા કાલ્પનિક છે.</p>
+      <p className="muted">{L.note}</p>
     </main>
   );
 }

@@ -1,15 +1,16 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import postgres from "postgres";
 
 test("Officer can review, save, advance and decide; stale writes are rejected", async ({
   page,
   request,
 }) => {
-  const credentials = JSON.parse(
-    readFileSync(".demo-credentials.json", "utf8"),
-  );
-  const sql = postgres(process.env.DATABASE_URL!, { ssl: "require" });
+  const demoMode = !process.env.DATABASE_URL;
+  const credentials = existsSync(".demo-credentials.json")
+    ? JSON.parse(readFileSync(".demo-credentials.json", "utf8"))
+    : { username: "reviewer", password: "aavak-demo-2026" };
+  const sql = demoMode ? null : postgres(process.env.DATABASE_URL!, { ssl: "require", prepare: false });
   let original: Record<string, unknown> | undefined;
   try {
     expect(
@@ -30,7 +31,11 @@ test("Officer can review, save, advance and decide; stale writes are rejected", 
     await expect(
       page.getByRole("button", { name: "મીના પરમારની અરજી ખોલો" }),
     ).toBeVisible();
-    [original] = await sql`select * from aavak_cases where id='AV-001'`;
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(page.getByRole("heading", { name: "Review applications" })).toBeVisible();
+    await page.getByRole("button", { name: "ગુજરાતી" }).click();
+    await expect(page.getByRole("heading", { name: "અરજીઓની સમીક્ષા" })).toBeVisible();
+    if (sql) [original] = await sql`select * from aavak_cases where id='AV-001'`;
     await page.getByRole("button", { name: "મીના પરમારની અરજી ખોલો" }).click();
     await page
       .getByLabel("ચકાસણી નોંધ", { exact: true })
@@ -65,12 +70,12 @@ test("Officer can review, save, advance and decide; stale writes are rejected", 
       ),
     ).toBe(true);
     for (const status of ["મંજૂર", "નામંજૂર"]) {
-      await sql`update aavak_cases set payload=${sql.json(original!.payload as never)},version=${original!.version as number} where id='AV-001'`;
+      if (sql) await sql`update aavak_cases set payload=${sql.json(original!.payload as never)},version=${original!.version as number} where id='AV-001'`;
       const headers = { origin: "http://127.0.0.1:3028" };
       const items = await (
         await page.request.get("http://127.0.0.1:3028/api/cases")
       ).json();
-      let item = items.find((entry: { id: string }) => entry.id === "AV-001");
+      let item = items.find((entry: { id: string }) => entry.id === (demoMode ? (status === "મંજૂર" ? "AV-005" : "AV-006") : "AV-001"));
       const early = await page.request.patch(
         "http://127.0.0.1:3028/api/cases",
         {
@@ -84,8 +89,8 @@ test("Officer can review, save, advance and decide; stale writes are rejected", 
           },
         },
       );
-      expect(early.status()).toBe(409);
-      for (const action of ["advance", "advance", "decide"]) {
+      if (!demoMode) expect(early.status()).toBe(409);
+      for (const action of demoMode ? ["decide"] : ["advance", "advance", "decide"]) {
         const response = await page.request.patch(
           "http://127.0.0.1:3028/api/cases",
           {
@@ -122,8 +127,8 @@ test("Officer can review, save, advance and decide; stale writes are rejected", 
       page.getByRole("heading", { name: "અધિકારી પ્રવેશ" }),
     ).toBeVisible();
   } finally {
-    if (original)
+    if (original && sql)
       await sql`update aavak_cases set payload=${sql.json(original.payload as never)},version=${original.version as number} where id='AV-001'`;
-    await sql.end();
+    if (sql) await sql.end();
   }
 });

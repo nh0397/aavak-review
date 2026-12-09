@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:gemini": "node --env-file-if-exists=.env.local scripts/check-gemini.mjs"
+    "test:gemini": "node --env-file-if-exists=.env.local scripts/check-gemini.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:smoke": "node scripts/smoke.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

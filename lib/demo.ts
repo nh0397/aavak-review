@@ -62,12 +62,47 @@ export const initialCases: Case[] = [
       },
     ],
   },
+  {
+    id: "AV-004", name: "રમેશ ચૌધરી", village: "દસક્રોઈ", income: 120000, age: 6,
+    attention: "ક્ષેત્ર ચકાસણી બાકી", stage: 1,
+    documents: [{ name: "આવકનું નિવેદન", text: "પરિવારની કુલ વાર્ષિક આવક ₹1,20,000 છે." }, { name: "રહેઠાણનો પુરાવો", text: "દસક્રોઈ ગામમાં રહેઠાણનો પુરાવો જોડાયેલ છે." }],
+  },
+  {
+    id: "AV-005", name: "સુનિતા રાઠોડ", village: "વિરમગામ", income: 84000, age: 8,
+    attention: "નિર્ણય બાકી", stage: 2,
+    documents: [{ name: "આવકનું નિવેદન", text: "પરિવારની કુલ વાર્ષિક આવક ₹84,000 છે." }, { name: "ચકાસણી નોંધ", text: "ક્ષેત્ર ચકાસણીમાં આવક ₹84,000 નોંધાઈ છે." }],
+  },
+  {
+    id: "AV-006", name: "મહેશ ઠાકોર", village: "ધંધુકા", income: 156000, age: 4,
+    attention: "ઓળખનો પુરાવો અસ્પષ્ટ", stage: 2,
+    documents: [{ name: "આવકનું નિવેદન", text: "પરિવારની કુલ વાર્ષિક આવક ₹1,56,000 છે. ઓળખનો પુરાવો અસ્પષ્ટ છે." }],
+  },
+  {
+    id: "AV-007", name: "ગીતા મકવાણા", village: "સાણંદ", income: 72000, age: 10,
+    attention: "નિર્ણય નોંધાયો", stage: 2, status: "મંજૂર",
+    documents: [{ name: "આવકનું નિવેદન", text: "પરિવારની કુલ વાર્ષિક આવક ₹72,000 છે." }],
+  },
+  {
+    id: "AV-008", name: "ભરત પરમાર", village: "બાવળા", income: 108000, age: 7,
+    attention: "સુધારા માટે પરત", stage: 1, status: "પરત મોકલેલ",
+    documents: [{ name: "આવકનું નિવેદન", text: "પરિવારની કુલ વાર્ષિક આવક ₹1,08,000 છે. આવકનો પુરાવો જોડાયેલ નથી." }],
+  },
+  {
+    id: "AV-009", name: "પ્રિયા જોશી", village: "ધોળકા", income: 240000, age: 9,
+    attention: "નિર્ણય નોંધાયો", stage: 2, status: "નામંજૂર",
+    documents: [{ name: "આવકનું નિવેદન", text: "પરિવારની કુલ વાર્ષિક આવક ₹2,40,000 છે." }],
+  },
 ].map((item) => ({
-  ...item,
   stage: 0,
   status: "બાકી",
+  ...item,
   note: "",
-  history: [{ text: "નમૂના અરજી દાખલ થઈ", time: "05/11/2026" }],
+  history: [
+    { text: "નમૂના અરજી દાખલ થઈ", time: "05/11/2026" },
+    ...((item.stage ?? 0) > 0 ? [{ text: "અરજી તપાસ પૂર્ણ", time: "06/11/2026" }] : []),
+    ...((item.stage ?? 0) > 1 ? [{ text: "ચકાસણી પૂર્ણ", time: "07/11/2026" }] : []),
+    ...(item.status && item.status !== "બાકી" ? [{ text: item.status, time: "08/11/2026" }] : []),
+  ],
 }));
 export function sampleHelp(item: Case) {
   if (item.stage === 1)
@@ -79,4 +114,15 @@ export function sampleHelp(item: Case) {
   if (item.id === "AV-002")
     return "રહેઠાણનો પુરાવો બાકી છે. અરજદાર પાસેથી પુરાવો માંગવા માટે અરજી પરત મોકલી શકાય.";
   return "નિવેદન અને નમૂના ચકાસણી નોંધમાં આવકની રકમ સમાન છે. આગળ વધતાં પહેલાં પુરાવાની સમીક્ષા કરો.";
+}
+
+/** Deterministic draft used when Gemini is unavailable, so AI help never dead-ends. */
+export function fallbackDraft(item: Case) {
+  const quote = item.documents[0]?.text ?? item.attention;
+  const question = [
+    "આવકના બધા સ્ત્રોત અને ખૂટતા દસ્તાવેજો વિશે અરજદારને શું પૂછવું જોઈએ?",
+    "ક્ષેત્ર ચકાસણીમાં કઈ બાબત હજુ ખાતરી કરવાની બાકી છે?",
+    "નિર્ણય પહેલાં કયો પ્રશ્ન હજુ ઉકેલાયો નથી?",
+  ][item.stage] ?? "કઈ માહિતી હજુ બાકી છે?";
+  return { quote, finding: sampleHelp(item), question, source: "fallback" as const };
 }

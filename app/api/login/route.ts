@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { database } from "../../../lib/db";
 import { sameOrigin } from "../../../lib/auth";
+import { DEMO_PASSWORD, DEMO_USERNAME, MEMORY_SESSION, memoryMode } from "../../../lib/memory";
 
 export async function POST(request: Request) {
   if (!sameOrigin(request))
@@ -18,6 +19,15 @@ export async function POST(request: Request) {
     body.password.length > 256
   )
     return Response.json({ error: "Invalid login" }, { status: 400 });
+  if (memoryMode()) {
+    if (body.username !== DEMO_USERNAME || body.password !== DEMO_PASSWORD)
+      return Response.json({ error: "Invalid login" }, { status: 401 });
+    (await cookies()).set("aavak-session", MEMORY_SESSION, {
+      httpOnly: true, secure: process.env.NODE_ENV === "production",
+      sameSite: "lax", path: "/", maxAge: 28800,
+    });
+    return Response.json({ ok: true, mode: "demo" });
+  }
   const sql = database();
   const attempt =
     await sql`insert into aavak_login_attempts (id,attempts) values ('reviewer',1)
@@ -53,7 +63,7 @@ export async function DELETE(request: Request) {
   if (!sameOrigin(request)) return Response.json({}, { status: 403 });
   const jar = await cookies();
   const token = jar.get("aavak-session")?.value;
-  if (token)
+  if (token && !memoryMode())
     await database()`delete from aavak_sessions where token_hash = ${createHash("sha256").update(token).digest("hex")}`;
   jar.delete("aavak-session");
   return Response.json({ ok: true });

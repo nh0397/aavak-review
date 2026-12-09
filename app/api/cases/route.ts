@@ -1,9 +1,13 @@
 import { database } from "../../../lib/db";
 import { officer, sameOrigin } from "../../../lib/auth";
 import { initialCases, outcomes, stages } from "../../../lib/demo";
+import { memoryCases, memoryMode, updateMemoryCase } from "../../../lib/memory";
 
 export async function GET() {
   if (!(await officer())) return Response.json({}, { status: 401 });
+  if (memoryMode())
+    return Response.json(memoryCases().sort((a, b) =>
+      Number(b.status === "બાકી") - Number(a.status === "બાકી") || b.age - a.age));
   const sql = database();
   for (const item of initialCases)
     await sql`insert into aavak_cases (id,payload) values (${item.id},${sql.json(item)}) on conflict do nothing`;
@@ -24,6 +28,27 @@ export async function PATCH(request: Request) {
     !Number.isInteger(body.version)
   )
     return Response.json({}, { status: 400 });
+  if (memoryMode()) {
+    const result = updateMemoryCase(body.id, (item) => {
+      if (item.version !== body.version) return "conflict";
+      if (item.status !== "બાકી") return "closed";
+      let event = "નોંધ સાચવી";
+      if (body.action === "advance") {
+        if (item.stage >= 2 || !body.note.trim()) return "invalid";
+        event = stages[item.stage] + " પૂર્ણ";
+        item.stage += 1;
+      } else if (body.action === "decide") {
+        if (!outcomes.includes(body.status) || !body.note.trim() ||
+            (body.status !== "પરત મોકલેલ" && item.stage !== 2)) return "invalid";
+        item.status = body.status;
+        event = body.status;
+      } else if (body.action !== "save") return "invalid";
+      item.note = body.note;
+      item.history = [...item.history, { text: event + " — " + body.note.trim(), time: new Date().toISOString(), actor: user } as never];
+      return null;
+    });
+    return Response.json(result, { status: "error" in result ? 409 : 200 });
+  }
   const result = await database().begin(async (sql) => {
     const [row] =
       await sql`select * from aavak_cases where id = ${body.id} for update`;

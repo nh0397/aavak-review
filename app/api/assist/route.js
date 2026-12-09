@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { reviewCase } from "../../../lib/assist.mjs";
 import { officer, sameOrigin } from "../../../lib/auth";
 import { database } from "../../../lib/db";
+import { fallbackDraft } from "../../../lib/demo";
+import { memoryCase, memoryMode } from "../../../lib/memory";
 
 export const maxDuration = 60;
 export async function POST(request) {
@@ -9,6 +11,17 @@ export async function POST(request) {
   if (!(await officer())) return Response.json({}, { status: 401 });
   const body = await request.json().catch(() => ({}));
   if (typeof body.id !== "string") return Response.json({}, { status: 400 });
+  if (memoryMode()) {
+    const item = memoryCase(body.id);
+    if (!item || item.version !== body.version)
+      return Response.json({ error: "stale" }, { status: 409 });
+    try {
+      const result = await reviewCase({ name: item.name, annualHouseholdIncome: item.income, evidence: item.documents, officerNote: item.note, task: "Stage " + item.stage });
+      return Response.json({ ...result, version: item.version, cached: false, source: "gemini" });
+    } catch {
+      return Response.json({ ...fallbackDraft(item), version: item.version, cached: false });
+    }
+  }
   const sql = database();
   const [row] =
     await sql`select payload,version from aavak_cases where id=${body.id}`;
@@ -49,6 +62,7 @@ export async function POST(request) {
     return Response.json({ ...result, version: row.version, cached: false });
   } catch {
     await sql`delete from aavak_ai where cache_key=${key} and result is null`;
-    return Response.json({ error: "unavailable" }, { status: 503 });
+    // AI must never dead-end the workflow: deterministic draft fallback.
+    return Response.json({ ...fallbackDraft(item), version: row.version, cached: false });
   }
 }
