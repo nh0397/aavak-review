@@ -4,12 +4,44 @@ A Gujarati-first income-certificate review workspace for a Gujarat government
 field worker (talati / e-gram / Mamlatdar office), built for the Kenpath
 Full Stack AI Engineer take-home.
 
-Live demo: https://aavak-review.vercel.app
+**Live demo:** https://aavak-review.vercel.app
+**Demo login:** username `reviewer` · password `aavak-demo-2026`
 
-**Demo login:** username `reviewer` · password `aavak-demo-2026`.
 The hosted demo runs in zero-provisioning demo mode
 (`AAVAK_DEMO_MODE=1`), so the same login works there; case state is seeded
-in memory and resets when the server restarts.
+in memory and resets when the server restarts. All applications, people and
+evidence are fictional.
+
+## Requirement checklist
+
+| Brief requirement | Where it is in Aavak |
+| --- | --- |
+| Workflow app in a local language for government field workers | Gujarati-first UI (English toggle for reviewers); income-certificate review for a talati / e-gram / Mamlatdar-office worker in Ahmedabad district |
+| One real service | Income certificate (આવકનો દાખલો), grounded in the Ahmedabad district service page and Digital Gujarat process |
+| See pending applications and what needs attention first | Queue sorted pending-first and oldest-first, urgent (7+ day) cases flagged તાત્કાલિક, per-stage counts, search and status filter |
+| Move each application through at least three steps | અરજી તપાસ (application review) → ચકાસણી (verification) → નિર્ણય (decision), with a visible stepper |
+| AI assistance at each step where it genuinely helps | "AI સહાય મેળવો" at every stage: quotes the evidence verbatim, explains its limits (period / household scope), suggests a neutral Gujarati follow-up question |
+| Approve, reject, or return — worker always makes the final call | Approve/reject only at the decision stage, return for clarification at any stage, reason required; AI output is labelled a draft and never recommends an outcome |
+| Clear history for each application | Per-case audit timeline: submission, stage advances, notes, decisions, with timestamps |
+| Accessible GitHub repository | This repository |
+| Deployed live link with login credentials | https://aavak-review.vercel.app · `reviewer` / `aavak-demo-2026` |
+| README: problem, workflow, AI, impact, technical decisions, local run | Sections 1–6 below |
+| Optional short video walkthrough | Attached to the submission email; screenshots below |
+
+## Screenshots
+
+| Officer login (Gujarati-first) | Pending queue — what needs attention first |
+| --- | --- |
+| ![Login](https://aavak-review.vercel.app/screenshots/01-login.jpg) | ![Queue](https://aavak-review.vercel.app/screenshots/02-queue-gujarati.jpg) |
+
+| Case detail with three-stage stepper | AI assistance quoting the evidence |
+| --- | --- |
+| ![Case detail](https://aavak-review.vercel.app/screenshots/03-case-detail.jpg) | ![AI assistance](https://aavak-review.vercel.app/screenshots/04-ai-assist.jpg) |
+
+English toggle for reviewers (case documents stay in Gujarati, as in the
+real process):
+
+![Queue in English](https://aavak-review.vercel.app/screenshots/06-queue-english.jpg)
 
 ## 1. The problem and who it affects
 
@@ -145,11 +177,11 @@ stale-write rejection, closed-case protection, logout, and mobile overflow.
 In demo mode it needs no credentials file or database; against Postgres, run
 it only on a demo database (it restores the test case afterward).
 
-Deployment: the live demo was deployed directly from source because Vercel's
-Git integration could not access the private repository, so GitHub pushes do
-not redeploy it automatically yet. Grant the Vercel GitHub integration access
-to enable that. Use Vercel's free Hobby plan, set `DATABASE_URL` and
-`GEMINI_API_KEY` as encrypted server environment variables, and run setup
-against the intended database before first login. The GitHub repository is
-private, so reviewer access (make public or invite) must be arranged before
-submission, along with the live URL and private reviewer credentials.
+Deployment: the live demo is deployed to Vercel (free Hobby plan) directly
+from source. `DATABASE_URL`, `GEMINI_API_KEY` and `AAVAK_DEMO_MODE=1` are set
+as server environment variables on the project; demo mode keeps the public
+demo self-contained and resettable, while the Postgres path above is the
+production-shaped mode. Screenshots in this README are served from the live
+demo (`public/screenshots/`) and can be regenerated with
+`node scripts/capture-demo.mjs` against a running demo server, which also
+records the walkthrough video.
