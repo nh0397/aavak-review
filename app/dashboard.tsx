@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Case, outcomes, sampleHelp, stages } from "../lib/demo";
+import { Case, sampleHelp, stages } from "../lib/demo";
 
 type Draft = { quote: string; finding: string; question: string; source?: string };
 const stageEn = ["Application review", "Verification", "Decision"];
-const statusEn: Record<string, string> = { "બાકી": "Pending", "મંજૂર": "Approved", "નામંજૂર": "Rejected", "પરત મોકલેલ": "Returned" };
+const statusEn: Record<string, string> = { pending: "Pending", approved: "Approved", rejected: "Rejected", returned: "Returned" };
+const statusGu: Record<string, string> = { pending: "બાકી", approved: "મંજૂર", rejected: "નામંજૂર", returned: "પરત મોકલેલ" };
 const ui = {
   gu: { apps: "અરજીઓ", office: "અમદાવાદ જિલ્લો", sample: "નમૂના કાર્યસ્થળ", service: "આવક પ્રમાણપત્ર સેવા", logout: "બહાર નીકળો",
-    notice: "કાલ્પનિક અરજીઓ · ફેરફારો સુરક્ષિત રીતે સાચવાય છે. કેસના દસ્તાવેજો ગુજરાતીમાં જ રહે છે.", back: "← બધી અરજીઓ", evidence: "અરજી અને પુરાવા",
+    notice: "કાલ્પનિક અરજીઓ · ફેરફારો સુરક્ષિત રીતે સાચવાય છે. ભાષા બદલતાં કેસની માહિતી પણ તે જ ભાષામાં મળે છે.", back: "← બધી અરજીઓ", evidence: "અરજી અને પુરાવા",
     declared: "પરિવારની જાહેર કરેલી વાર્ષિક આવક", guidance: "માર્ગદર્શન · અગાઉથી લખેલો નમૂનો", guidanceQ: "આ તબક્કે શું તપાસવું તે જુઓ.",
     hide: "માર્ગદર્શન છુપાવો", show: "માર્ગદર્શન જુઓ", ai: "AI સહાય મેળવો", busy: "પ્રક્રિયા ચાલુ છે…",
     fromEvidence: "પુરાવામાંથી", aiNote: "AI દ્વારા તૈયાર નોંધ · તપાસ જરૂરી", fallbackNote: "AI ઉપલબ્ધ નથી — નિયમ-આધારિત ડ્રાફ્ટ · તપાસ જરૂરી",
@@ -20,7 +21,7 @@ const ui = {
     applicant: "અરજદાર", village: "ગામ", attention: "ધ્યાન આપવું", application: "અરજી", open: "ખોલો →",
     daysAgo: "દિવસ પહેલાં", urgent: "તાત્કાલિક", stage: "તબક્કો", aiTag: "AI સહાય · દરેક તબક્કે", sideTitle: "અધિકારી જ નિર્ણય લે છે", sideBody: "AI પુરાવામાંથી ડ્રાફ્ટ તૈયાર કરે છે; મંજૂરી, નામંજૂરી કે પરત મોકલવાનો અંતિમ નિર્ણય હંમેશા તમારો.", decided: "નિર્ણય નોંધાયો", none: "કોઈ અરજી મળી નથી.", brand: "આવક", brandSub: "અરજી વ્યવસ્થાપન" },
   en: { apps: "Applications", office: "Ahmedabad district", sample: "Sample workspace", service: "Income Certificate Service", logout: "Log out",
-    notice: "Fictional applications · changes are saved securely. Case documents remain in Gujarati.", back: "← All applications", evidence: "Application and evidence",
+    notice: "Fictional applications · changes are saved securely. Switching language localizes the case data too.", back: "← All applications", evidence: "Application and evidence",
     declared: "Declared annual household income", guidance: "Guidance · pre-written sample", guidanceQ: "See what to check at this stage.",
     hide: "Hide guidance", show: "Show guidance", ai: "Get AI assistance", busy: "Working…",
     fromEvidence: "From the evidence", aiNote: "AI-prepared note · review required", fallbackNote: "AI unavailable — rule-based draft · review required",
@@ -36,7 +37,7 @@ export default function Dashboard() {
   const [cases, setCases] = useState<Case[]>([]);
   const [selected, setSelected] = useState<string>();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("બધી");
+  const [filter, setFilter] = useState("all");
   const [message, setMessage] = useState("");
   const [showHelp, setShowHelp] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,10 +46,14 @@ export default function Dashboard() {
   const [lang, setLangState] = useState<"gu" | "en">("gu");
   const L = ui[lang];
   const stageLabel = (i: number) => (lang === "gu" ? stages[i] : stageEn[i]);
-  const statusLabel = (st: string) => (lang === "gu" ? st : statusEn[st] ?? st);
-  function setLang(l: "gu" | "en") { setLangState(l); localStorage.setItem("aavak-lang", l); document.documentElement.lang = l; }
-  async function load() {
-    const response = await fetch("/api/cases");
+  const statusLabel = (st: string) => st;
+  function setLang(l: "gu" | "en") {
+    setLangState(l); localStorage.setItem("aavak-lang", l); document.documentElement.lang = l;
+    setDraft(undefined);
+    load(l).catch(() => setMessage(l === "en" ? "Could not load applications. Reload the page." : "અરજીઓ લોડ થઈ શકી નથી. પાનું ફરી ખોલો."));
+  }
+  async function load(l: "gu" | "en" = lang) {
+    const response = await fetch("/api/cases?lang=" + l);
     if (response.status === 401) {
       window.location.assign("/login");
       return;
@@ -58,11 +63,12 @@ export default function Dashboard() {
   }
   useEffect(() => {
     const saved = localStorage.getItem("aavak-lang");
-    if (saved === "en" || saved === "gu") setLangState(saved);
-    load().catch(() => setMessage("અરજીઓ લોડ થઈ શકી નથી. પાનું ફરી ખોલો."));
+    const initial = saved === "en" || saved === "gu" ? saved : "gu";
+    setLangState(initial);
+    load(initial).catch(() => setMessage("અરજીઓ લોડ થઈ શકી નથી. પાનું ફરી ખોલો."));
   }, []);
   const current = cases.find((item) => item.id === selected);
-  const pending = cases.filter((item) => item.status === "બાકી").length;
+  const pending = cases.filter((item) => item.statusCode === "pending").length;
   async function save(action: string, status?: string) {
     if (!current) return;
     if (!note.trim()) {
@@ -80,6 +86,7 @@ export default function Dashboard() {
           note,
           action,
           status,
+          lang,
         }),
       });
       if (response.status === 401) {
@@ -116,7 +123,7 @@ export default function Dashboard() {
       const response = await fetch("/api/assist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: current.id, version: current.version }),
+        body: JSON.stringify({ id: current.id, version: current.version, lang }),
       });
       if (!response.ok) {
         setMessage("હાલ AI સહાય ઉપલબ્ધ નથી. તમે જાતે નોંધ લખી શકો છો.");
@@ -194,7 +201,7 @@ export default function Dashboard() {
                 </p>
                 <h1>{current.name}</h1>
               </div>
-              <span className="badge" data-status={current.status}>{statusLabel(current.status)}</span>
+              <span className="badge" data-status={current.statusCode}>{statusLabel(current.status)}</span>
             </div>
             <ol className="steps">
               {stages.map((stage, index) => (
@@ -233,7 +240,7 @@ export default function Dashboard() {
                   >
                     {showHelp ? L.hide : L.show}
                   </button>
-                  {showHelp && <p>{sampleHelp(current)}</p>}
+                  {showHelp && <p>{sampleHelp(current, lang)}</p>}
                 </div>
                 <div className="ai">
                   <span className="ai-tag">{L.aiTag}</span>
@@ -256,7 +263,7 @@ export default function Dashboard() {
                 <textarea
                   id="note"
                   value={note}
-                  disabled={busy || current.status !== "બાકી"}
+                  disabled={busy || current.statusCode !== "pending"}
                   placeholder={L.notePh}
                   maxLength={8000}
                   onChange={(event) => {
@@ -264,26 +271,26 @@ export default function Dashboard() {
                     setDraft(undefined);
                   }}
                 />
-                {current.status === "બાકી" && (
+                {current.statusCode === "pending" && (
                   <fieldset disabled={busy} className="actions">
                     {current.stage < 2 ? (
                       <button onClick={() => save("advance")}>{L.advance}</button>
                     ) : (
-                      <button className="approve" onClick={() => save("decide", "મંજૂર")}>
+                      <button className="approve" onClick={() => save("decide", "approved")}>
                         {L.approve}
                       </button>
                     )}
                     {current.stage === 2 && (
                       <button
                         className="reject"
-                        onClick={() => save("decide", "નામંજૂર")}
+                        onClick={() => save("decide", "rejected")}
                       >
                         {L.reject}
                       </button>
                     )}
                     <button
                       className="secondary"
-                      onClick={() => save("decide", "પરત મોકલેલ")}
+                      onClick={() => save("decide", "returned")}
                     >
                       {L.ret}
                     </button>
@@ -301,7 +308,7 @@ export default function Dashboard() {
                   <span>{event.text}</span>
                   <time>
                     {event.time.includes("T")
-                      ? new Date(event.time).toLocaleString("gu-IN")
+                      ? new Date(event.time).toLocaleString(lang === "en" ? "en-IN" : "gu-IN")
                       : event.time}
                   </time>
                 </div>
@@ -329,7 +336,7 @@ export default function Dashboard() {
               {stages.map((stage, i) => (
                 <section key={stage}>
                   <span>{stageLabel(i)}</span>
-                  <strong>{cases.filter((c) => c.status === "બાકી" && c.stage === i).length}</strong>
+                  <strong>{cases.filter((c) => c.statusCode === "pending" && c.stage === i).length}</strong>
                 </section>
               ))}
               <section>
@@ -351,8 +358,8 @@ export default function Dashboard() {
                   value={filter}
                   onChange={(event) => setFilter(event.target.value)}
                 >
-                  {["બધી", "બાકી", ...outcomes].map((status) => (
-                    <option key={status} value={status}>{status === "બધી" ? L.all : statusLabel(status)}</option>
+                  {["all", "pending", "approved", "rejected", "returned"].map((code) => (
+                    <option key={code} value={code}>{code === "all" ? L.all : lang === "en" ? statusEn[code] : statusGu[code]}</option>
                   ))}
                 </select>
               </div>
@@ -369,10 +376,10 @@ export default function Dashboard() {
                   </thead>
                   <tbody>
                     {[...cases]
-                      .sort((a, b) => Number(b.status === "બાકી") - Number(a.status === "બાકી") || b.age - a.age)
+                      .sort((a, b) => Number(b.statusCode === "pending") - Number(a.statusCode === "pending") || b.age - a.age)
                       .filter(
                         (item) =>
-                          (filter === "બધી" || item.status === filter) &&
+                          (filter === "all" || item.statusCode === filter) &&
                           (item.name + item.village + item.id)
                             .toLowerCase()
                             .includes(query.trim().toLowerCase()),
@@ -384,7 +391,7 @@ export default function Dashboard() {
                               <span className="avatar" aria-hidden="true">{item.name.charAt(0)}</span>
                               <span>
                                 <strong>{item.name}</strong>
-                                {item.status === "બાકી" && item.age >= 7 && <span className="priority">{L.urgent}</span>}
+                                {item.statusCode === "pending" && item.age >= 7 && <span className="priority">{L.urgent}</span>}
                                 <small>
                                   {item.id} · {item.age} {L.daysAgo}
                                 </small>
@@ -393,7 +400,7 @@ export default function Dashboard() {
                           </td>
                           <td>{item.village}</td>
                           <td>
-                            {item.status === "બાકી" ? (
+                            {item.statusCode === "pending" ? (
                               <>
                                 <span className="attention">{item.attention}</span>
                                 <small><span className="stage-chip">{stageLabel(item.stage)}</span></small>
@@ -403,12 +410,12 @@ export default function Dashboard() {
                             )}
                           </td>
                           <td>
-                            <span className="badge" data-status={item.status}>{statusLabel(item.status)}</span>
+                            <span className="badge" data-status={item.statusCode}>{statusLabel(item.status)}</span>
                           </td>
                           <td>
                             <button
                               className="secondary open-btn"
-                              aria-label={item.name + "ની અરજી ખોલો"}
+                              aria-label={lang === "en" ? "Open application of " + item.name : item.name + "ની અરજી ખોલો"}
                               onClick={() => openCase(item.id)}
                             >
                               {L.open}
@@ -421,7 +428,7 @@ export default function Dashboard() {
               </div>
               {!cases.some(
                 (item) =>
-                  (filter === "બધી" || item.status === filter) &&
+                  (filter === "all" || item.statusCode === filter) &&
                   (item.name + item.village + item.id)
                     .toLowerCase()
                     .includes(query.trim().toLowerCase()),

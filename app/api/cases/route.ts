@@ -2,18 +2,23 @@ import { database } from "../../../lib/db";
 import { officer, sameOrigin } from "../../../lib/auth";
 import { initialCases, outcomes, stages } from "../../../lib/demo";
 import { memoryCases, memoryMode, updateMemoryCase } from "../../../lib/memory";
+import { localizeCase, localizeCases, parseLang } from "../../../lib/localize";
 
-export async function GET() {
+// Accept canonical Gujarati outcomes and language-neutral status codes.
+const outcomeByCode: Record<string, string> = { approved: "મંજૂર", rejected: "નામંજૂર", returned: "પરત મોકલેલ" };
+
+export async function GET(request: Request) {
+  const lang = parseLang(new URL(request.url).searchParams.get("lang"));
   if (!(await officer())) return Response.json({}, { status: 401 });
   if (memoryMode())
-    return Response.json(memoryCases().sort((a, b) =>
-      Number(b.status === "બાકી") - Number(a.status === "બાકી") || b.age - a.age));
+    return Response.json(localizeCases(memoryCases().sort((a, b) =>
+      Number(b.status === "બાકી") - Number(a.status === "બાકી") || b.age - a.age), lang));
   const sql = database();
   for (const item of initialCases)
     await sql`insert into aavak_cases (id,payload) values (${item.id},${sql.json(item)}) on conflict do nothing`;
   const rows = await sql`select payload,version from aavak_cases order by id`;
   return Response.json(
-    rows.map((row) => ({ ...row.payload, version: row.version })),
+    localizeCases(rows.map((row) => ({ ...row.payload, version: row.version })), lang),
   );
 }
 export async function PATCH(request: Request) {
@@ -21,6 +26,9 @@ export async function PATCH(request: Request) {
   const user = await officer();
   if (!user) return Response.json({}, { status: 401 });
   const body = await request.json().catch(() => ({}));
+  const lang = parseLang(body.lang);
+  if (typeof body.status === "string" && outcomeByCode[body.status])
+    body.status = outcomeByCode[body.status];
   if (
     typeof body.id !== "string" ||
     typeof body.note !== "string" ||
@@ -47,7 +55,7 @@ export async function PATCH(request: Request) {
       item.history = [...item.history, { text: event + " — " + body.note.trim(), time: new Date().toISOString(), actor: user } as never];
       return null;
     });
-    return Response.json(result, { status: "error" in result ? 409 : 200 });
+    return Response.json("error" in result ? result : localizeCase(result, lang), { status: "error" in result ? 409 : 200 });
   }
   const result = await database().begin(async (sql) => {
     const [row] =
@@ -82,5 +90,5 @@ export async function PATCH(request: Request) {
     await sql`update aavak_cases set payload=${sql.json(next)},version=version+1 where id=${body.id}`;
     return { ...next, version: row.version + 1 };
   });
-  return Response.json(result, { status: result.error ? 409 : 200 });
+  return Response.json(result.error ? result : localizeCase(result, lang), { status: result.error ? 409 : 200 });
 }

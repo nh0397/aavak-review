@@ -53,5 +53,25 @@ check("reject at decision stage", r.json.status === "નામંજૂર");
 r = await patch("AV-002", byId["AV-002"].version, "decide", "પરત મોકલેલ");
 check("return for correction", r.json.status === "પરત મોકલેલ");
 check("closed case protected", (await patch("AV-005", r.json.version ?? 99, "save")).res.status === 409);
+// Dynamic backend localization: English payload has no Gujarati in seeded fields
+const enList = await req("/api/cases?lang=en");
+const guScript = /[\u0A80-\u0AFF]/;
+check("lang=en names/villages/status localized", enList.json.every((c) =>
+  !guScript.test(c.name) && !guScript.test(c.village) && !guScript.test(c.attention) &&
+  !guScript.test(c.status) && c.documents.every((d) => !guScript.test(d.name) && !guScript.test(d.text))));
+check("lang=en seeded history localized, officer note untouched", enList.json.every((c) =>
+  c.history.every((h) => !guScript.test(h.text.split(" — ")[0]))));
+check("lang=en statusCode present", enList.json.every((c) => ["pending","approved","rejected","returned"].includes(c.statusCode)));
+const guList = await req("/api/cases?lang=gu");
+check("lang=gu still Gujarati", guList.json.every((c) => guScript.test(c.name)));
+const enById = Object.fromEntries(enList.json.map((c) => [c.id, c]));
+const enAi = await req("/api/assist", { method: "POST", body: JSON.stringify({ id: "AV-001", version: enById["AV-001"].version, lang: "en" }) });
+check("assist lang=en returns English quoting English evidence", enAi.res.status === 200 &&
+  !guScript.test(enAi.json.quote + enAi.json.finding + enAi.json.question) &&
+  enById["AV-001"].documents.some((d) => d.text.includes(enAi.json.quote)));
+const enPatch = await req("/api/cases", { method: "PATCH", body: JSON.stringify({ id: "AV-003", version: enById["AV-003"].version, note: "officer note stays as written", action: "save", lang: "en" }) });
+check("PATCH lang=en returns localized case, note passthrough", enPatch.res.status === 200 &&
+  !guScript.test(enPatch.json.name) && enPatch.json.note === "officer note stays as written" &&
+  enPatch.json.history.at(-1).text.startsWith("Note saved — officer note"));
 check("logout succeeds", (await req("/api/login", { method: "DELETE" })).res.status === 200);
 console.log(`\nAll ${passed} smoke checks passed.`);

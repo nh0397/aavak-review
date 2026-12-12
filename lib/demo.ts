@@ -11,6 +11,7 @@ export type Case = {
   documents: { name: string; text: string }[];
   stage: number;
   status: string;
+  statusCode?: string;
   note: string;
   history: { text: string; time: string }[];
 };
@@ -104,7 +105,18 @@ export const initialCases: Case[] = [
     ...(item.status && item.status !== "બાકી" ? [{ text: item.status, time: "08/11/2026" }] : []),
   ],
 }));
-export function sampleHelp(item: Case) {
+export function sampleHelp(item: Case, lang: "gu" | "en" = "gu") {
+  if (lang === "en") {
+    if (item.stage === 1)
+      return "Write the applicant's reply, the evidence you checked, and the questions still open in your verification note.";
+    if (item.stage === 2)
+      return "Read your verification note and the evidence. Record the reason for the decision clearly.";
+    if (item.id === "AV-001")
+      return "One person's salary for one month and the whole family's annual income cover different periods and scope. Ask about the family's other income besides this salary.";
+    if (item.id === "AV-002")
+      return "Residence proof is missing. The application can be returned to ask the applicant for the proof.";
+    return "The income amount is the same in the statement and the sample verification note. Review the evidence before moving ahead.";
+  }
   if (item.stage === 1)
     return "અરજદારનો જવાબ, તપાસેલા પુરાવા અને બાકી પ્રશ્નો તમારી ચકાસણી નોંધમાં લખો.";
   if (item.stage === 2)
@@ -117,12 +129,19 @@ export function sampleHelp(item: Case) {
 }
 
 /** Deterministic draft used when Gemini is unavailable, so AI help never dead-ends. */
-export function fallbackDraft(item: Case) {
+export function fallbackDraft(item: Case, lang: "gu" | "en" = "gu") {
   const quote = item.documents[0]?.text ?? item.attention;
-  const question = [
-    "આવકના બધા સ્ત્રોત અને ખૂટતા દસ્તાવેજો વિશે અરજદારને શું પૂછવું જોઈએ?",
-    "ક્ષેત્ર ચકાસણીમાં કઈ બાબત હજુ ખાતરી કરવાની બાકી છે?",
-    "નિર્ણય પહેલાં કયો પ્રશ્ન હજુ ઉકેલાયો નથી?",
-  ][item.stage] ?? "કઈ માહિતી હજુ બાકી છે?";
-  return { quote, finding: sampleHelp(item), question, source: "fallback" as const };
+  const question = (lang === "en"
+    ? [
+        "What should the applicant be asked about all income sources and missing documents?",
+        "What still needs to be confirmed in the field verification?",
+        "Which question is still unresolved before the decision?",
+      ]
+    : [
+        "આવકના બધા સ્ત્રોત અને ખૂટતા દસ્તાવેજો વિશે અરજદારને શું પૂછવું જોઈએ?",
+        "ક્ષેત્ર ચકાસણીમાં કઈ બાબત હજુ ખાતરી કરવાની બાકી છે?",
+        "નિર્ણય પહેલાં કયો પ્રશ્ન હજુ ઉકેલાયો નથી?",
+      ])[item.stage] ??
+    (lang === "en" ? "What information is still missing?" : "કઈ માહિતી હજુ બાકી છે?");
+  return { quote, finding: sampleHelp(item, lang), question, source: "fallback" as const };
 }

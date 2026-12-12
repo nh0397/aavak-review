@@ -16,7 +16,7 @@ evidence are fictional.
 
 | Brief requirement | Where it is in Aavak |
 | --- | --- |
-| Workflow app in a local language for government field workers | Gujarati-first UI (English toggle for reviewers); income-certificate review for a talati / e-gram / Mamlatdar-office worker in Ahmedabad district |
+| Workflow app in a local language for government field workers | Gujarati-first UI; the English toggle localizes the interface and all case data dynamically from the backend; income-certificate review for a talati / e-gram / Mamlatdar-office worker in Ahmedabad district |
 | One real service | Income certificate (આવકનો દાખલો), grounded in the Ahmedabad district service page and Digital Gujarat process |
 | See pending applications and what needs attention first | Queue sorted pending-first and oldest-first, urgent (7+ day) cases flagged તાત્કાલિક, per-stage counts, search and status filter |
 | Move each application through at least three steps | અરજી તપાસ (application review) → ચકાસણી (verification) → નિર્ણય (decision), with a visible stepper |
@@ -38,8 +38,8 @@ evidence are fictional.
 | --- | --- |
 | ![Case detail](https://aavak-review.vercel.app/screenshots/03-case-detail.jpg) | ![AI assistance](https://aavak-review.vercel.app/screenshots/04-ai-assist.jpg) |
 
-English toggle for reviewers (case documents stay in Gujarati, as in the
-real process):
+English toggle: the backend localizes the queue, case data, documents,
+history, and AI drafts to match (officer-entered notes stay as written):
 
 ![Queue in English](https://aavak-review.vercel.app/screenshots/06-queue-english.jpg)
 
@@ -66,8 +66,11 @@ and personal details are fictional.
 
 After login, the worker sees a **pending-applications overview**: counts by
 stage and status, searchable/filterable queue sorted with pending cases that
-need attention first. The UI is **Gujarati-first with an English toggle**
-(case documents stay in Gujarati, as in the real process). Nine fictional
+need attention first. The UI is **Gujarati-first with an English toggle** that localizes
+everything consistently: the API serves case data (names, villages,
+attention lines, documents, history, status) and AI drafts in the selected
+language (`?lang=en`), while canonical stored data stays Gujarati and
+officer-entered notes are returned exactly as written. Nine fictional
 applications span every stage and outcome. Each case moves through:
 
 1. **અરજી તપાસ (application review)** — read the declaration and documents,
@@ -92,7 +95,8 @@ neutral Gujarati follow-up question. It never recommends approval or
 rejection — output is labelled as a draft requiring review, and the officer
 makes the decision.
 
-Responses must match the expected structure, contain Gujarati, and quote text
+Responses must match the expected structure, be in the selected language
+(Gujarati by default, English when toggled), and quote text
 present in the supplied case; results are cached by case content and stage,
 note changes invalidate the displayed result, and concurrent identical
 requests are coalesced. **If Gemini is unavailable or no API key is
@@ -128,9 +132,14 @@ without changing who decides.
   from a seeded in-memory store with the documented demo login, so reviewers
   can run and test everything locally with no accounts; state resets on
   restart in that mode.
-- **AI with fallback** — Gemini when a key exists, deterministic Gujarati
-  draft otherwise; always labelled, never the decision.
-- **Gujarati-first UI** with English toggle, responsive layout, device
+- **AI with fallback** — Gemini when a key exists, deterministic draft
+  otherwise (in the selected language); always labelled, never the decision.
+- **Backend localization** — canonical case data is stored in Gujarati;
+  `lib/localize.ts` localizes every seeded/system string at the API
+  boundary, with a language-neutral `statusCode` for client logic.
+  Officer-entered text is never machine-translated.
+- **Gujarati-first UI** with a full English toggle (UI + case data),
+  responsive layout, device
   Gujarati font support, labelled controls.
 - Uploaded scans, OCR, multiple offices, and citizen applications are
   outside the demo scope.

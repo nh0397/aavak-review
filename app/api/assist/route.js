@@ -4,6 +4,7 @@ import { officer, sameOrigin } from "../../../lib/auth";
 import { database } from "../../../lib/db";
 import { fallbackDraft } from "../../../lib/demo";
 import { memoryCase, memoryMode } from "../../../lib/memory";
+import { localizeCase, parseLang } from "../../../lib/localize";
 
 export const maxDuration = 60;
 export async function POST(request) {
@@ -11,15 +12,17 @@ export async function POST(request) {
   if (!(await officer())) return Response.json({}, { status: 401 });
   const body = await request.json().catch(() => ({}));
   if (typeof body.id !== "string") return Response.json({}, { status: 400 });
+  const lang = parseLang(body.lang);
   if (memoryMode()) {
     const item = memoryCase(body.id);
     if (!item || item.version !== body.version)
       return Response.json({ error: "stale" }, { status: 409 });
+    const localized = localizeCase(item, lang);
     try {
-      const result = await reviewCase({ name: item.name, annualHouseholdIncome: item.income, evidence: item.documents, officerNote: item.note, task: "Stage " + item.stage });
+      const result = await reviewCase({ name: localized.name, annualHouseholdIncome: item.income, evidence: localized.documents, officerNote: item.note, task: "Stage " + item.stage }, lang);
       return Response.json({ ...result, version: item.version, cached: false, source: "gemini" });
     } catch {
-      return Response.json({ ...fallbackDraft(item), version: item.version, cached: false });
+      return Response.json({ ...fallbackDraft(localized, lang), version: item.version, cached: false });
     }
   }
   const sql = database();
@@ -28,10 +31,12 @@ export async function POST(request) {
   if (!row || row.version !== body.version)
     return Response.json({ error: "stale" }, { status: 409 });
   const item = row.payload;
+  const localized = localizeCase(item, lang);
   const input = {
-    name: item.name,
+    lang,
+    name: localized.name,
     annualHouseholdIncome: item.income,
-    evidence: item.documents,
+    evidence: localized.documents,
     officerNote: item.note,
     task: [
       "Identify gaps and a neutral follow-up question.",
@@ -53,7 +58,7 @@ export async function POST(request) {
   if (!reserved.length)
     return Response.json({ error: "busy" }, { status: 429 });
   try {
-    const result = await reviewCase(input);
+    const result = await reviewCase(input, lang);
     await sql`update aavak_ai set result=${sql.json(result)} where cache_key=${key}`;
     const [latest] =
       await sql`select version from aavak_cases where id=${body.id}`;
@@ -63,6 +68,6 @@ export async function POST(request) {
   } catch {
     await sql`delete from aavak_ai where cache_key=${key} and result is null`;
     // AI must never dead-end the workflow: deterministic draft fallback.
-    return Response.json({ ...fallbackDraft(item), version: row.version, cached: false });
+    return Response.json({ ...fallbackDraft(localized, lang), version: row.version, cached: false });
   }
 }
