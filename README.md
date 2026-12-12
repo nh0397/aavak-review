@@ -10,7 +10,7 @@ Full Stack AI Engineer take-home.
 
 **Password:** `aavak-demo-2026`
 
-**Demo video (15 seconds):** [Watch the walkthrough](https://aavak-review.vercel.app/aavak-demo.mp4)
+**Demo video (73 seconds, with captions):** [Watch the walkthrough](https://aavak-review.vercel.app/aavak-demo.mp4)
 (the same video is attached to the submission email)
 
 The hosted demo runs in zero-provisioning demo mode, so the login above
@@ -59,10 +59,15 @@ in the selected language.
 
 ## Demo video and screenshots
 
-[![Watch the 15 second demo video](https://aavak-review.vercel.app/screenshots/02-queue-gujarati.jpg)](https://aavak-review.vercel.app/aavak-demo.mp4)
+[![Watch the captioned demo video](https://aavak-review.vercel.app/screenshots/02-queue-gujarati.jpg)](https://aavak-review.vercel.app/aavak-demo.mp4)
 
 Click the image above, or use this link:
 https://aavak-review.vercel.app/aavak-demo.mp4
+
+The video walks through the complete flow with plain language captions:
+login, the pending queue, opening a case, AI assistance, notes, the
+three stages, approval with a reason, case history, and switching the
+whole app between Gujarati and English and back.
 
 | Officer login (Gujarati-first) | Pending queue, what needs attention first |
 | --- | --- |
@@ -345,5 +350,6 @@ self-contained and resettable, while the Postgres path above is the
 production-shaped mode. Screenshots and the demo video in this README
 are served from the live demo (`public/screenshots/` and
 `public/aavak-demo.mp4`) and can be regenerated with
-`node scripts/capture-demo.mjs` against a running demo server, which
-also records the walkthrough video.
+`node scripts/capture-demo.mjs` against a running demo server. The
+captioned walkthrough video is recorded with
+`node scripts/capture-demo-captioned.mjs`.
